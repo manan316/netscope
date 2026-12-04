@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetScope: Network Topology Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='white'/%3E%3Cpath d='M5 24h7l8-16h7' fill='none' stroke='%231f5fd1' stroke-width='4'/%3E%3Ccircle cx='6' cy='24' r='4' fill='white' stroke='%2315212c' stroke-width='2.5'/%3E%3Ccircle cx='26' cy='8' r='4' fill='white' stroke='%2315212c' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-method="ls">
+  <header class="masthead">
+    <div class="wrap">
+      <div class="brand">
+        <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 18h9l10-12h11"/><circle cx="5" cy="18" r="4"/><circle cx="19.500" cy="11.500" r="4"/><circle cx="35" cy="6" r="4"/></svg>
+        <strong>NetScope</strong>
+      </div>
+      <nav aria-label="Main">
+        <button class="nav-item active" data-view="simulator">Simulator</button>
+        <button class="nav-item" data-view="compare">Compare topologies</button>
+        <button class="nav-item" data-view="guide">Guide</button>
+      </nav>
+      <div class="masthead-actions">
+        <span class="health" id="health" role="status"><i></i><span></span></span>
+        <select id="scenario" aria-label="Load a demo scenario">
+          <option value="">Load a demo scenario</option>
+          <option value="infinity">Count to infinity</option>
+          <option value="failover">Ring failover</option>
+          <option value="shortcut">When the direct link is slower</option>
+          <option value="flood">Flooding a mesh</option>
+          <option value="spof">Single point of failure</option>
+        </select>
+        <button class="icon-btn" id="themeBtn" title="Switch light or dark theme" aria-label="Switch light or dark theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Simulator -->
+    <section class="view" id="view-simulator">
+      <div class="heading">
+        <div class="heading-text" id="topoInfo"></div>
+        <dl class="vitals" aria-label="Network summary">
+          <div><dd id="mNodes">0</dd><dt>nodes</dt></div>
+          <div><dd id="mLinks">0</dd><dt>links</dt></div>
+          <div title="Share of node pairs that can reach each other"><dd id="mReach">100%</dd><dt>pairs connected</dt></div>
+          <div title="Average lowest delay between connected pairs"><dd id="mDelay">0 ms</dd><dt>average delay</dt></div>
+          <div title="The lowest delay between the two nodes furthest apart"><dd id="mWide">–</dd><dt id="mWideNote">longest journey</dt></div>
+          <div id="mWeakBox" title="Single nodes or links whose failure would cut others off"><dd id="mWeak">0</dd><dt>weak points</dt></div>
+          <div id="mFaultsBox"><dd id="mFaults">0</dd><dt>faults</dt></div>
+        </dl>
+      </div>
+
+      <div class="builder">
+        <div class="shapes" id="topology" role="radiogroup" aria-label="Topology"></div>
+        <div class="stepper">
+          <span id="countLabel">Nodes</span>
+          <button id="less" aria-label="One node fewer">−</button>
+          <input id="count" type="number" min="3" max="20" value="9" aria-labelledby="countLabel">
+          <button id="more" aria-label="One node more">+</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <div class="sheet">
+          <div class="toolbar">
+            <div class="tools" role="toolbar" aria-label="Editing tools">
+              <button data-tool="move" class="active" title="Select and move (V)"><span data-icon="cursor"></span><span>Select</span></button>
+              <button data-tool="node" title="Add node (N)"><span data-icon="addNode"></span><span>Add node</span></button>
+              <button data-tool="link" title="Add link (L)"><span data-icon="link"></span><span>Add link</span></button>
+              <button data-tool="break" title="Break or repair (B)"><span data-icon="bolt"></span><span>Break</span></button>
+              <button data-tool="delete" title="Delete (D)"><span data-icon="trash"></span><span>Delete</span></button>
+            </div>
+            <div class="toolbar-end">
+              <label class="check"><input type="checkbox" id="showWeak">Weak points</label>
+              <label class="check"><input type="checkbox" id="showDelays" checked>Delays</label>
+              <button class="text-btn" id="randomise" title="Give every link a random delay from 5 to 40 ms">Randomise delays</button>
+              <button class="text-btn" id="repairAll">Repair all</button>
+              <button class="text-btn" id="clear">Clear</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <svg id="canvas" viewBox="0 0 1000 600" role="application" aria-label="Network map"></svg>
+            <div class="tip" id="tip" hidden></div>
+            <div class="empty" id="empty" hidden>
+              <strong>Start a network</strong>
+              <span>Choose a topology above, or click anywhere to add your first node.</span>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="hint" id="hint"></div>
+            <div class="inspector" id="inspector" hidden></div>
+          </div>
+
+          <div class="legend">
+            <span><i class="key ls"></i>Link State</span>
+            <span><i class="key dv"></i>Distance Vector</span>
+            <span><i class="key flood"></i>Flooding</span>
+            <span><i class="key bad"></i>Broken</span>
+            <span><i class="key weak"></i>Weak point</span>
+            <label class="speed">Speed
+              <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1">
+              <output id="speedOut">1x</output>
+            </label>
+          </div>
+        </div>
+
+        <aside class="side">
+          <section class="compose">
+            <h2>Send a packet</h2>
+            <div class="methods" id="method" role="radiogroup" aria-label="Routing method">
+              <button role="radio" data-method="ls" aria-checked="true">Link State</button>
+              <button role="radio" data-method="dv" aria-checked="false">Distance Vector</button>
+              <button role="radio" data-method="flood" aria-checked="false">Flooding</button>
+            </div>
+            <p class="help" id="methodHelp"></p>
+
+            <div class="endpoints">
+              <label class="field">From<select id="src"></select></label>
+              <button class="icon-btn" id="swap" title="Swap source and destination" aria-label="Swap source and destination"></button>
+              <label class="field">To<select id="dst"></select></label>
+            </div>
+
+            <div class="options" id="dvOptions" hidden>
+              <label class="field row">Unreachable limit (ms)
+                <input type="number" id="limit" min="50" max="5000" step="10" value="200">
+              </label>
+              <label class="switch"><input type="checkbox" id="split"><span></span>Split horizon</label>
+              <label class="switch"><input type="checkbox" id="auto" checked><span></span>Update tables automatically</label>
+              <div class="button-row">
+                <button class="btn" id="step">Step one round</button>
+                <button class="btn" id="settle">Run until settled</button>
+              </div>
+              <p class="dv-status" id="dvStatus"></p>
+            </div>
+
+            <div class="options" id="floodOptions" hidden>
+              <label class="field row">Time to live (hops)
+                <input type="number" id="ttl" min="1" max="64" value="20">
+              </label>
+            </div>
+
+            <div class="button-row main-actions">
+              <button class="btn primary" id="send">Send packet</button>
+              <button class="btn" id="compareBtn">Compare methods</button>
+            </div>
+            <p class="reason" id="sendReason" role="status"></p>
+          </section>
+
+          <section class="journey" aria-live="polite">
+            <div class="journey-head"><h2>Journey</h2><span class="status" id="resultBadge">Planned</span></div>
+            <p class="headline" id="resultHeadline"></p>
+            <p class="journey-text" id="resultText"></p>
+            <dl class="figures">
+              <div><dt>Hops</dt><dd id="rHops">–</dd></div>
+              <div><dt>Delay</dt><dd id="rDelay">–</dd></div>
+              <div><dt>Copies sent</dt><dd id="rCopies">–</dd></div>
+            </dl>
+            <ol class="itinerary" id="resultPath"></ol>
+          </section>
+        </aside>
+      </div>
+
+      <section class="ledger">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="working" aria-selected="true">How the route is chosen</button>
+          <button role="tab" data-tab="table" aria-selected="false">Routing table</button>
+          <button role="tab" data-tab="weak" aria-selected="false">Weak points</button>
+          <button role="tab" data-tab="comparison" aria-selected="false">Compare methods</button>
+          <button role="tab" data-tab="log" aria-selected="false">Event log</button>
+        </div>
+        <div class="tab-pane" id="tab-working"><div id="working"></div></div>
+        <div class="tab-pane" id="tab-table" hidden>
+          <div class="table-head">
+            <label class="field row">Table of node<select id="tableNode"></select></label>
+            <span class="muted" id="tableNote"></span>
+          </div>
+          <div class="table-scroll" id="routingTable"></div>
+        </div>
+        <div class="tab-pane" id="tab-weak" hidden><div id="weak"></div></div>
+        <div class="tab-pane" id="tab-comparison" hidden><div id="comparison"></div></div>
+        <div class="tab-pane" id="tab-log" hidden><ol class="log" id="log"></ol></div>
+      </section>
+    </section>
+
+    <!-- Compare topologies -->
+    <section class="view" id="view-compare" hidden>
+      <div class="heading">
+        <div class="heading-text">
+          <h1>Six shapes, the same number of nodes</h1>
+          <p>Every link has a 10 ms delay (5 ms for each bus tap). Bars are drawn to scale within each column.</p>
+        </div>
+        <label class="field row slider">Nodes in each
+          <input type="range" id="compareCount" min="3" max="20" value="8">
+          <output id="compareOut">8</output>
+        </label>
+      </div>
+      <ul class="verdicts" id="verdicts"></ul>
+      <div class="sheet matrix-sheet"><div class="table-scroll" id="matrix"></div></div>
+      <dl class="reading" id="reading"></dl>
+    </section>
+
+    <!-- Guide -->
+    <section class="view" id="view-guide" hidden>
+      <div class="heading">
+        <div class="heading-text">
+          <h1>Guide</h1>
+          <p>What each shape and routing method does, how the figures are measured, and what you may be asked.</p>
+        </div>
+      </div>
+
+      <h2 class="section-title">Topologies</h2>
+      <div class="topo-grid" id="topoGrid"></div>
+
+      <h2 class="section-title">Routing methods</h2>
+      <div class="columns">
+        <article class="method ls">
+          <h3>Link State</h3>
+          <p>Each node floods a short advertisement describing its own links. Everyone ends up with the same map and runs Dijkstra’s shortest path algorithm on it. OSPF works this way.</p>
+          <p class="muted">Recovers quickly and never loops once maps agree. Costs more messages in dense networks.</p>
+        </article>
+        <article class="method dv">
+          <h3>Distance Vector</h3>
+          <p>Each node tells its neighbours how far it thinks every destination is. Neighbours add their own link delay and keep the best offer (Bellman-Ford). RIP works this way.</p>
+          <p class="muted">Simple and light, but bad news travels slowly: two nodes can keep believing each other, known as count to infinity. Split horizon stops the simplest case.</p>
+        </article>
+        <article class="method flood">
+          <h3>Flooding</h3>
+          <p>Every node forwards a new packet on all links except the one it came from. Repeat copies are dropped, and a time to live limits how far a copy travels.</p>
+          <p class="muted">Needs no tables and finds the fastest path, at the price of many wasted copies.</p>
+        </article>
+      </div>
+
+      <div class="columns two">
+        <article>
+          <h2 class="section-title">How the figures are measured</h2>
+          <ul class="plain">
+            <li><b>Hops</b> are the links a packet crosses. The shared bus counts as one hop.</li>
+            <li><b>Delay</b> is the sum of link delays along the path.</li>
+            <li><b>Copies sent</b> counts every copy of the packet that reaches a node.</li>
+            <li><b>Setup messages</b> are what a method exchanges to build its tables from nothing.</li>
+            <li><b>Recovery messages</b> are what it exchanges after the most recent change.</li>
+            <li><b>Resilience</b> is the average share of node pairs still connected after any one link breaks.</li>
+            <li><b>Weak points</b> are single nodes or links whose failure cuts other nodes off from each other.</li>
+            <li>The simulator does not model packet loss, bandwidth or congestion.</li>
+          </ul>
+        </article>
+        <article>
+          <h2 class="section-title">Keyboard shortcuts</h2>
+          <dl class="keys">
+            <div><dt><kbd>V</kbd></dt><dd>Select and move</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd>Add node</dd></div>
+            <div><dt><kbd>L</kbd></dt><dd>Add link</dd></div>
+            <div><dt><kbd>B</kbd></dt><dd>Break or repair</dd></div>
+            <div><dt><kbd>D</kbd></dt><dd>Delete tool</dd></div>
+            <div><dt><kbd>Delete</kbd></dt><dd>Delete the selected item</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Cancel or deselect</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <h2 class="section-title">Viva questions</h2>
+      <div class="faq">
+        <details><summary>Why does a ring survive a single link failure while a star may not?</summary><p>A ring offers two directions between any pair, so losing one link leaves the other way round. In a star each outer node has exactly one link.</p></details>
+        <details><summary>Why does Link State send so many messages in a mesh?</summary><p>Every advertisement is flooded over every link. A mesh has n(n−1)/2 links, so the traffic grows much faster than the node count.</p></details>
+        <details><summary>What causes count to infinity?</summary><p>After a link breaks, a node learns a “route” from a neighbour that was really going through the node itself. They keep adding to each other’s figure until it reaches the unreachable limit.</p></details>
+        <details><summary>Why does split horizon not fix every loop?</summary><p>It only stops a node advertising a route back to the neighbour it learned it from. Loops through three or more nodes can still form.</p></details>
+        <details><summary>Why can the lowest-delay path have more hops than the direct link?</summary><p>Routing here minimises total delay, not hop count. Two fast links can beat one slow one.</p></details>
+        <details><summary>What stops flooding from running forever?</summary><p>Nodes drop a packet they have already seen, and the time to live limits the number of hops.</p></details>
+      </div>
+    </section>
+
+    <footer class="colophon">Semester 5 minor project for UMJDTT-503, Data Communication and Computer Networks, University of Jammu.</footer>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="js/engine/graph.js"></script>
+  <script src="js/engine/topologies.js"></script>
+  <script src="js/engine/routing.js"></script>
+  <script src="js/engine/analysis.js"></script>
+  <script src="js/engine/insights.js"></script>
+  <script src="js/ui/icons.js"></script>
+  <script src="js/ui/canvas.js"></script>
+  <script src="js/ui/animator.js"></script>
+  <script src="js/ui/matrix.js"></script>
+  <script src="js/ui/explain.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>
