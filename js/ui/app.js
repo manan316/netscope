@@ -723,14 +723,26 @@
   }
 
   /* ---------- Views and theme ---------- */
+  const VIEWS = ['home', 'simulator', 'compare', 'guide'];
+  let home = null;
+  let view = null;
   function showView(name) {
+    const changed = view !== name;
+    view = name;
     all('.nav-item').forEach((b) => {
       b.classList.toggle('active', b.dataset.view === name);
       b.setAttribute('aria-current', b.dataset.view === name ? 'page' : 'false');
     });
-    for (const view of ['simulator', 'compare', 'guide']) $('view-' + view).hidden = view !== name;
+    for (const each of VIEWS) $('view-' + each).hidden = each !== name;
     $('health').hidden = name !== 'simulator';
+    $('scenario').hidden = name === 'home';
     if (name === 'compare') runTopologyComparison();
+    if (!changed) return;
+    if (name === 'home') home.start();
+    else home.stop();
+    // The address remembers the page, so a reload or a shared link opens the same one.
+    try { history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); } catch (e) { /* some file viewers refuse */ }
+    window.scrollTo({ top: 0, behavior: 'instant' }); // a new page starts at its top, without gliding
   }
 
   function setTheme(theme, remember) {
@@ -759,7 +771,7 @@
     $('topology').innerHTML = N.TOPOLOGY_TYPES.map((t) =>
       `<button role="radio" data-type="${t}" aria-checked="false">${ui.glyph(t)}${N.TOPOLOGY_INFO[t].name}</button>`).join('');
 
-    all('.nav-item').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+    all('.nav-item, .brand').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
     all('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
     all('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
     all('#method button').forEach((b) => b.addEventListener('click', () => setMethod(b.dataset.method)));
@@ -914,4 +926,11 @@
   $('count').value = 9;
   loadNetwork(N.buildTopology('hybrid', 9), 'hybrid');
   log('Ready. Press Send packet, or load a demo scenario from the top bar.');
+  home = ui.createHome({
+    open: (type) => scenarioNetwork(type, 8, state.method),
+    navigate: showView,
+    scenario: (name) => SCENARIOS[name](),
+  });
+  const wanted = location.hash.slice(1);
+  showView(VIEWS.includes(wanted) ? wanted : 'home');
 })(globalThis.NetSim);

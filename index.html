@@ -10,12 +10,14 @@
 <body data-method="ls">
   <header class="masthead">
     <div class="wrap">
-      <div class="brand">
+      <div class="bar">
+      <button class="brand" data-view="home" aria-label="NetScope home">
         <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 18h9l10-12h11"/><circle cx="5" cy="18" r="4"/><circle cx="19.500" cy="11.500" r="4"/><circle cx="35" cy="6" r="4"/></svg>
         <strong>NetScope</strong>
-      </div>
+      </button>
       <nav aria-label="Main">
-        <button class="nav-item active" data-view="simulator">Simulator</button>
+        <button class="nav-item active" data-view="home">Home</button>
+        <button class="nav-item" data-view="simulator">Simulator</button>
         <button class="nav-item" data-view="compare">Compare topologies</button>
         <button class="nav-item" data-view="guide">Guide</button>
       </nav>
@@ -31,12 +33,80 @@
         </select>
         <button class="icon-btn" id="themeBtn" title="Switch light or dark theme" aria-label="Switch light or dark theme"></button>
       </div>
+      </div>
     </div>
   </header>
 
   <main class="wrap">
+    <!-- Home -->
+    <section class="view" id="view-home">
+      <div class="hero">
+        <h1 class="reveal">Watch a network find its way.</h1>
+        <p class="hero-sub reveal" style="--delay:.12s">Build a topology, send a packet, break a link, and see exactly why the route changed.</p>
+        <div class="hero-actions reveal" style="--delay:.24s">
+          <button class="btn primary large" data-go="simulator">Open the simulator</button>
+          <button class="btn large" data-go="compare">Compare topologies</button>
+        </div>
+        <div class="stage glass reveal" style="--delay:.38s">
+          <div class="stage-view"><svg id="morph" viewBox="0 20 1000 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="A network of eight nodes changing between six topologies"></svg></div>
+          <div class="stage-controls">
+            <div class="picker" id="picker" role="radiogroup" aria-label="Topology shown"></div>
+            <button class="icon-btn" id="play"></button>
+          </div>
+          <div class="stage-caption">
+            <div><h2 id="stageName"></h2><p id="stageSummary"></p></div>
+            <dl class="stage-figures">
+              <div><dd id="stageLinks"></dd><dt>links</dt></div>
+              <div><dd id="stageResilience"></dd><dt>resilience</dt></div>
+              <div><dd id="stageWeak"></dd><dt>weak points</dt></div>
+            </dl>
+            <button class="btn" id="stageOpen">Try this one</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="band">
+        <h2 class="reveal">Three ways to find a path</h2>
+        <p class="reveal">The same four nodes, three very different ideas about who needs to know what.</p>
+        <div class="ways">
+          <article class="way glass reveal ls">
+            <svg viewBox="0 0 340 150" aria-hidden="true"><path class="base" fill="none" d="M60 75L170 30M170 30L280 75M60 75L170 120M170 120L280 75M170 30V120"/><path class="live" pathLength="1" d="M60 75L170 30L280 75"/><circle class="from" cx="60" cy="75" r="15"/><circle cx="170" cy="30" r="15"/><circle cx="170" cy="120" r="15"/><circle cx="280" cy="75" r="15"/></svg>
+            <h3>Link State</h3>
+            <p>Every node holds the whole map and works out the quickest path itself, using Dijkstra’s algorithm.</p>
+          </article>
+          <article class="way glass reveal dv">
+            <svg viewBox="0 0 340 150" aria-hidden="true"><path class="base" fill="none" d="M60 75L170 30M170 30L280 75M60 75L170 120M170 120L280 75M170 30V120"/><path class="live" pathLength="1" d="M60 75L170 30"/><path class="live" pathLength="1" d="M60 75L170 120"/><circle class="from" cx="60" cy="75" r="15"/><circle cx="170" cy="30" r="15"/><circle cx="170" cy="120" r="15"/><circle cx="280" cy="75" r="15"/></svg>
+            <h3>Distance Vector</h3>
+            <p>A node knows only what its neighbours tell it. Good news travels quickly; bad news can take many rounds.</p>
+          </article>
+          <article class="way glass reveal flood">
+            <svg viewBox="0 0 340 150" aria-hidden="true"><path class="base" fill="none" d="M60 75L170 30M170 30L280 75M60 75L170 120M170 120L280 75M170 30V120"/><path class="live" pathLength="1" d="M60 75L170 30L280 75"/><path class="live" pathLength="1" d="M60 75L170 120L280 75"/><path class="live late" pathLength="1" d="M170 30V120"/><circle class="from" cx="60" cy="75" r="15"/><circle cx="170" cy="30" r="15"/><circle cx="170" cy="120" r="15"/><circle cx="280" cy="75" r="15"/></svg>
+            <h3>Flooding</h3>
+            <p>No tables at all. Every node copies the packet onwards, and the first copy to arrive wins.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="band">
+        <h2 class="reveal">Every extra link buys something</h2>
+        <p class="reveal">Eight nodes in each shape. The bar shows how many pairs can still talk after any one link breaks.</p>
+        <div class="tradeoff glass reveal" id="tradeoff"></div>
+      </div>
+
+      <div class="band">
+        <div class="finale glass reveal">
+          <h2>Break something and see</h2>
+          <p>Start with an empty canvas of your own, or watch two nodes mislead each other after a link fails.</p>
+          <div class="hero-actions">
+            <button class="btn primary large" data-go="simulator">Open the simulator</button>
+            <button class="btn large" data-scenario="infinity">Show count to infinity</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Simulator -->
-    <section class="view" id="view-simulator">
+    <section class="view" id="view-simulator" hidden>
       <div class="heading">
         <div class="heading-text" id="topoInfo"></div>
         <dl class="vitals" aria-label="Network summary">
@@ -233,7 +303,7 @@
       </div>
 
       <div class="columns two">
-        <article>
+        <article class="guide-card">
           <h2 class="section-title">How the figures are measured</h2>
           <ul class="plain">
             <li><b>Hops</b> are the links a packet crosses. The shared bus counts as one hop.</li>
@@ -246,7 +316,7 @@
             <li>The simulator does not model packet loss, bandwidth or congestion.</li>
           </ul>
         </article>
-        <article>
+        <article class="guide-card">
           <h2 class="section-title">Keyboard shortcuts</h2>
           <dl class="keys">
             <div><dt><kbd>V</kbd></dt><dd>Select and move</dd></div>
@@ -286,6 +356,7 @@
   <script src="js/ui/animator.js"></script>
   <script src="js/ui/matrix.js"></script>
   <script src="js/ui/explain.js"></script>
+  <script src="js/ui/home.js"></script>
   <script src="js/ui/app.js"></script>
 </body>
 </html>
